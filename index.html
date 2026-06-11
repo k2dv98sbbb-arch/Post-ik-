@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kalkulačka postřiku</title>
+<style>
+  :root{
+    --bg:#ECEFE9;
+    --panel:#FFFFFF;
+    --ink:#18241C;
+    --muted:#5C6B5F;
+    --machine:#2E5E3A;
+    --machine-soft:#E3EBE2;
+    --water:#1E66B8;
+    --water-light:#3D86D6;
+    --line:#C9D2C7;
+    --radius:12px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    font-size:16px;
+    line-height:1.45;
+    max-width:520px;
+    margin:0 auto;
+    padding:20px 16px 56px;
+  }
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-variant-numeric:tabular-nums;}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--machine);}
+  header{margin-bottom:16px;}
+  header h1{font-size:26px;font-weight:800;letter-spacing:-.01em;margin-top:2px;}
+  header p{color:var(--muted);font-size:14px;margin-top:4px;}
+
+  section.card{
+    background:var(--panel);
+    border:1.5px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px;
+    margin-top:14px;
+  }
+  .card h2{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--machine);margin-bottom:10px;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px;}
+  .control{
+    display:flex;align-items:center;
+    border:2px solid var(--line);
+    border-radius:10px;
+    background:#FBFCFA;
+    transition:border-color .15s;
+  }
+  .control:focus-within{border-color:var(--machine);}
+  .control input{
+    width:100%;min-width:0;
+    border:0;background:transparent;outline:none;
+    padding:11px 4px 11px 11px;
+    font-size:20px;font-weight:700;color:var(--ink);
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-variant-numeric:tabular-nums;
+  }
+  .control input[type="text"].plain{
+    font-family:inherit;font-weight:600;font-size:16px;
+  }
+  .control .unit{flex:none;padding:0 11px 0 2px;font-size:13px;font-weight:600;color:var(--muted);white-space:nowrap;}
+  .hint{margin-top:8px;font-size:13px;color:var(--muted);}
+  .hint strong{color:var(--water);font-weight:700;}
+  .hint.ok{color:var(--machine);font-weight:600;}
+
+  /* Řádek přípravku */
+  .prow{
+    border:1.5px solid var(--line);
+    border-radius:10px;
+    background:#FBFCFA;
+    padding:10px;
+    margin-bottom:10px;
+  }
+  .prow .top{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .prow .pname{
+    flex:1;min-width:0;
+    border:0;border-bottom:2px solid var(--line);
+    background:transparent;outline:none;
+    font-size:16px;font-weight:700;color:var(--ink);
+    padding:6px 2px;
+  }
+  .prow .pname:focus{border-bottom-color:var(--machine);}
+  .unitswitch{flex:none;display:flex;gap:2px;background:var(--machine-soft);border-radius:8px;padding:2px;}
+  .unitswitch button{
+    border:0;background:transparent;border-radius:6px;
+    font-size:12px;font-weight:700;color:var(--muted);
+    padding:6px 9px;cursor:pointer;
+  }
+  .unitswitch button[aria-pressed="true"]{background:var(--machine);color:#fff;}
+  .unitswitch button:focus-visible,.rm:focus-visible,.addbtn:focus-visible,
+  .tipbtn:focus-visible,.savebtn:focus-visible,.hload:focus-visible,.hdel:focus-visible{
+    outline:2px solid var(--machine);outline-offset:1px;
+  }
+  .rm{
+    flex:none;width:34px;height:34px;border:0;border-radius:8px;
+    background:transparent;color:var(--muted);
+    font-size:20px;font-weight:700;line-height:1;cursor:pointer;
+  }
+  .rm:active,.hdel:active{background:#EFE5E2;color:#A33B2B;}
+  .prow .doses{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .prow .doses .control input{font-size:19px;padding:10px 4px 10px 10px;}
+  .minilabel{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;}
+
+  .addbtn{
+    width:100%;
+    border:2px dashed var(--machine);
+    border-radius:10px;
+    background:transparent;color:var(--machine);
+    font-size:15px;font-weight:700;
+    padding:12px;cursor:pointer;
+  }
+  .addbtn:active{background:var(--machine-soft);}
+
+  /* Výsledky */
+  .badge{display:inline-block;background:var(--machine);color:#fff;border-radius:8px;padding:4px 10px;font-size:14px;font-weight:700;}
+  .resline{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:7px 0;border-bottom:1px dashed var(--line);}
+  .resline:last-child{border-bottom:0;}
+  .resline .k{font-size:14px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;}
+  .resline .v{font-size:19px;font-weight:700;white-space:nowrap;}
+  .resline .v.water{color:var(--water);}
+  .subhead{font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 2px;}
+  .empty{color:var(--muted);font-size:14px;}
+
+  .tipbtn{
+    display:block;width:100%;text-align:left;
+    margin-top:6px;
+    border:1.5px solid var(--machine);
+    background:var(--machine-soft);
+    border-radius:8px;
+    padding:9px 11px;
+    font-size:14px;font-weight:600;color:var(--ink);
+    cursor:pointer;
+  }
+  .tipbtn .w{color:var(--water);font-weight:700;}
+  .tipbtn:active{background:#D2E0D1;}
+
+  /* Měrka nádrže */
+  .plan{display:flex;gap:16px;align-items:stretch;}
+  .gauge{
+    flex:none;width:72px;min-height:170px;position:relative;
+    border:3px solid var(--machine);
+    border-radius:10px 10px 14px 14px;
+    background:linear-gradient(#FDFEFD,#F2F5F1);
+    overflow:hidden;
+  }
+  .gauge::before{
+    content:"";position:absolute;top:-3px;left:50%;transform:translateX(-50%);
+    width:26px;height:7px;background:var(--machine);border-radius:0 0 5px 5px;
+  }
+  .fill{
+    position:absolute;left:0;right:0;bottom:0;height:0%;
+    background:linear-gradient(var(--water-light),var(--water));
+    transition:height .5s cubic-bezier(.3,.9,.4,1);
+  }
+  .fill::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:rgba(255,255,255,.55);}
+  .ticks{position:absolute;inset:0;pointer-events:none;}
+  .ticks i{position:absolute;left:0;width:12px;height:2px;background:var(--line);}
+  .ticks i.major{width:18px;background:#AEBBAD;}
+  .gauge .pct{
+    position:absolute;left:0;right:0;bottom:8px;text-align:center;
+    font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 2px rgba(0,40,90,.45);
+  }
+  .planinfo{flex:1;min-width:0;}
+
+  /* Rekapitulace */
+  .rhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .rdate{font-size:12px;font-weight:600;color:var(--muted);}
+  .rgrid{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:14px;align-items:baseline;}
+  .rgrid .rh{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;padding-bottom:6px;border-bottom:2px solid var(--machine);text-align:right;}
+  .rgrid .rh.first{text-align:left;}
+  .rgrid .rk{font-size:15px;font-weight:600;padding:9px 0;border-bottom:1px dashed var(--line);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .rgrid .rv{font-size:18px;font-weight:700;text-align:right;padding:9px 0;border-bottom:1px dashed var(--line);white-space:nowrap;}
+  .rgrid .water{color:var(--water);}
+
+  footer{margin-top:18px;color:var(--muted);font-size:12.5px;}
+  @media (prefers-reduced-motion: reduce){.fill{transition:none;}}
+  @media (max-width:380px){.grid2{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">Polní terminál</div>
+  <h1>Kalkulačka postřiku</h1>
+  <p>Přípravky zadávej na hektar, nebo rovnou na postřikovač — druhé číslo se dopočítá samo.</p>
+</header>
+
+<section class="card">
+  <h2>Postřikovač a pole</h2>
+  <div class="grid2">
+    <div class="field">
+      <label for="haFill">Na 1 postřikovač</label>
+      <div class="control">
+        <input id="haFill" type="text" inputmode="decimal" value="15" autocomplete="off">
+        <span class="unit">ha</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="tank">Objem nádrže <span style="font-weight:400">(nepovinné)</span></label>
+      <div class="control">
+        <input id="tank" type="text" inputmode="decimal" value="4100" autocomplete="off">
+        <span class="unit">l</span>
+      </div>
+    </div>
+    <div class="field">
+      <label for="area">Výměra plodiny celkem</label>
+      <div class="control">
+        <input id="area" type="text" inputmode="decimal" value="50" autocomplete="off">
+        <span class="unit">ha</span>
+      </div>
+    </div>
+  </div>
+  <div class="hint" id="waterHint"></div>
+</section>
+
+<section class="card">
+  <h2>Přípravky do nádrže</h2>
+  <div id="plist"></div>
+  <button type="button" class="addbtn" id="addBtn">+ Přidat přípravek</button>
+</section>
+
+<section class="card">
+  <h2>Celá výměra</h2>
+  <div id="areaOut"></div>
+</section>
+
+<section class="card">
+  <h2>Zbývá mi dodělat…</h2>
+  <div class="field" style="margin-bottom:12px;max-width:220px;">
+    <div class="control">
+      <input id="left" type="text" inputmode="decimal" placeholder="např. 3" autocomplete="off">
+      <span class="unit">ha</span>
+    </div>
+  </div>
+  <div class="plan">
+    <div class="gauge" aria-hidden="true">
+      <div class="ticks" id="ticks"></div>
+      <div class="fill" id="fill"></div>
+      <div class="pct" id="pct"></div>
+    </div>
+    <div class="planinfo" id="leftOut"></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Rekapitulace</h2>
+  <div id="recapOut"></div>
+</section>
+
+<footer>Přepínač l/kg jen mění jednotku, do čísel nesahá. Hodnoty ověř podle etikety přípravku.</footer>
+
+<script>
+(function(){
+  var uid = 0;
+  var S = {
+    haFill: 15,
+    tank: 4100,
+    area: 50,
+    left: null,
+    products: []
+  };
+  var KEY = "postrik-stav-v1";
+
+  /* ---------- pomocné ---------- */
+  function parse(raw){
+    var v = parseFloat(String(raw).replace(/\s/g, "").replace(",", "."));
+    return (isFinite(v) && v > 0) ? v : null;
+  }
+  function fmt(v, dec){
+    if (v == null) return "—";
+    return v.toLocaleString("cs-CZ", {minimumFractionDigits:0, maximumFractionDigits:(dec==null?2:dec)});
+  }
+  function fmtIn(v){
+    if (v == null) return "";
+    return String(Math.round(v*1000)/1000).replace(".", ",");
+  }
+  function pname(p, i){
+    return p.name.trim() !== "" ? p.name.trim() : "Přípravek " + (i+1);
+  }
+  function esc(s){
+    return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  }
+  function norm(s){
+    return String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  /* ---------- řádky přípravků ---------- */
+  var plist = document.getElementById("plist");
+
+  function addProduct(data){
+    var p = {
+      id: ++uid,
+      name: (data && data.name) || "",
+      unit: (data && data.unit) || "l",
+      src: (data && data.src) || "ha",
+      perHa: (data && data.perHa != null) ? data.perHa : null,
+      perFill: (data && data.perFill != null) ? data.perFill : null
+    };
+    S.products.push(p);
+    plist.appendChild(rowDom(p));
+    linkRow(p);
+    refreshRemoveButtons();
+    return p;
+  }
+
+  function rowDom(p){
+    var el = document.createElement("div");
+    el.className = "prow";
+    el.dataset.id = p.id;
+    el.innerHTML =
+      '<div class="top">' +
+        '<input class="pname" type="text" placeholder="Název přípravku" autocomplete="off">' +
+        '<div class="unitswitch" role="group" aria-label="Jednotka">' +
+          '<button type="button" class="uL" aria-pressed="true">l</button>' +
+          '<button type="button" class="uKg" aria-pressed="false">kg</button>' +
+        '</div>' +
+        '<button type="button" class="rm" aria-label="Odebrat přípravek">×</button>' +
+      '</div>' +
+      '<div class="doses">' +
+        '<div><span class="minilabel">Na 1 ha</span>' +
+          '<div class="control"><input class="iha" type="text" inputmode="decimal" autocomplete="off">' +
+          '<span class="unit usufHa">l/ha</span></div></div>' +
+        '<div><span class="minilabel">Na 1 postřikovač</span>' +
+          '<div class="control"><input class="ifill" type="text" inputmode="decimal" autocomplete="off">' +
+          '<span class="unit usufF">l</span></div></div>' +
+      '</div>';
+
+    var iha = el.querySelector(".iha"),
+        ifill = el.querySelector(".ifill"),
+        nameI = el.querySelector(".pname"),
+        bL = el.querySelector(".uL"),
+        bKg = el.querySelector(".uKg");
+
+    nameI.addEventListener("input", function(){ p.name = nameI.value; renderResults(); });
+
+    iha.addEventListener("input", function(){
+      p.src = "ha"; p.perHa = parse(iha.value);
+      p.perFill = (p.perHa != null && S.haFill) ? p.perHa * S.haFill : null;
+      ifill.value = fmtIn(p.perFill);
+      renderResults();
+    });
+    ifill.addEventListener("input", function(){
+      p.src = "fill"; p.perFill = parse(ifill.value);
+      p.perHa = (p.perFill != null && S.haFill) ? p.perFill / S.haFill : null;
+      iha.value = fmtIn(p.perHa);
+      renderResults();
+    });
+
+    function setUnit(u){
+      p.unit = u;
+      bL.setAttribute("aria-pressed", u === "l");
+      bKg.setAttribute("aria-pressed", u === "kg");
+      el.querySelector(".usufHa").textContent = u + "/ha";
+      el.querySelector(".usufF").textContent = u;
+      renderResults();
+    }
+    bL.addEventListener("click", function(){ setUnit("l"); });
+    bKg.addEventListener("click", function(){ setUnit("kg"); });
+
+    el.querySelector(".rm").addEventListener("click", function(){
+      S.products = S.products.filter(function(x){ return x.id !== p.id; });
+      el.remove();
+      refreshRemoveButtons();
+      renderResults();
+    });
+
+    /* počáteční stav řádku (i při načtení z historie) */
+    nameI.value = p.name;
+    if (p.unit !== "l") setUnit(p.unit);
+    if (p.src === "ha"){ iha.value = fmtIn(p.perHa); }
+    else { ifill.value = fmtIn(p.perFill); }
+
+    return el;
+  }
+
+  function linkRow(p){
+    var el = plist.querySelector('.prow[data-id="' + p.id + '"]');
+    if (!el) return;
+    var iha = el.querySelector(".iha"), ifill = el.querySelector(".ifill");
+    if (p.src === "ha"){
+      p.perFill = (p.perHa != null && S.haFill) ? p.perHa * S.haFill : null;
+      if (document.activeElement !== ifill) ifill.value = fmtIn(p.perFill);
+    } else {
+      p.perHa = (p.perFill != null && S.haFill) ? p.perFill / S.haFill : null;
+      if (document.activeElement !== iha) iha.value = fmtIn(p.perHa);
+    }
+  }
+
+  function refreshRemoveButtons(){
+    var rows = plist.querySelectorAll(".prow");
+    rows.forEach(function(r){
+      r.querySelector(".rm").style.visibility = (rows.length > 1) ? "visible" : "hidden";
+    });
+  }
+
+  /* ---------- výsledky ---------- */
+  function productLines(ha){
+    var out = "";
+    S.products.forEach(function(p, i){
+      if (p.perHa == null) return;
+      out += '<div class="resline"><span class="k">' + esc(pname(p, i)) + '</span>' +
+             '<span class="v mono">' + fmt(p.perHa * ha) + '&nbsp;' + p.unit + '</span></div>';
+    });
+    return out;
+  }
+  function waterFor(ha){
+    return (S.tank && S.haFill) ? ha / S.haFill * S.tank : null;
+  }
+
+  function noRestTips(fills, rest){
+    if (!rest || !S.area || !S.haFill) return "";
+    var html = '<div class="subhead">Beze zbytku by vyšlo</div>';
+    var opts = [];
+    opts.push(fills + 1);
+    if (fills >= 1) opts.push(fills);
+    opts.forEach(function(n){
+      var hf = S.area / n;
+      var label = n + '× plný → <strong>' + fmt(hf) + ' ha</strong>/postřikovač';
+      if (S.tank){
+        label += ' <span class="w">(' + fmt(S.tank / hf, 0) + ' l vody/ha)</span>';
+      }
+      html += '<button type="button" class="tipbtn" data-hafill="' + hf + '">' + label + '</button>';
+    });
+    html += '<div class="hint">Ťukni na variantu a nastavím ji nahoře.</div>';
+    return html;
+  }
+
+  function renderResults(){
+    var wh = document.getElementById("waterHint");
+    if (S.tank && S.haFill){
+      wh.innerHTML = "Vychází <strong>" + fmt(S.tank / S.haFill, 0) + " l vody/ha</strong>.";
+    } else {
+      wh.textContent = "";
+    }
+
+    var anyDose = S.products.some(function(p){ return p.perHa != null; });
+
+    /* celá výměra */
+    var ao = document.getElementById("areaOut");
+    if (!S.haFill){
+      ao.innerHTML = '<div class="empty">Zadej, kolik ha děláš na 1 postřikovač.</div>';
+    } else if (!S.area){
+      ao.innerHTML = '<div class="empty">Zadej celkovou výměru plodiny.</div>';
+    } else if (!anyDose){
+      ao.innerHTML = '<div class="empty">Zadej dávku aspoň u jednoho přípravku.</div>';
+    } else {
+      var fills = Math.floor(S.area / S.haFill + 1e-9);
+      var rest = S.area - fills * S.haFill;
+      if (rest < 0.005) rest = 0;
+      var html = '<div style="margin-bottom:6px;"><span class="badge">' + fills + '× plný postřikovač</span>' +
+                 (rest ? ' <span style="font-size:14px;color:var(--muted);font-weight:600;">+ zbytková jízda ' + fmt(rest) + ' ha</span>' : '') +
+                 '</div>';
+      html += '<div class="subhead">Spotřeba celkem na ' + fmt(S.area) + ' ha</div>';
+      var w = waterFor(S.area);
+      if (w != null) html += '<div class="resline"><span class="k">Voda</span><span class="v water mono">' + fmt(w, 0) + '&nbsp;l</span></div>';
+      html += productLines(S.area);
+      if (rest){
+        html += '<div class="subhead">Do zbytkové jízdy (' + fmt(rest) + ' ha)</div>';
+        var wr = waterFor(rest);
+        if (wr != null) html += '<div class="resline"><span class="k">Voda</span><span class="v water mono">' + fmt(wr, 0) + '&nbsp;l</span></div>';
+        html += productLines(rest);
+        html += noRestTips(fills, rest);
+      }
+      ao.innerHTML = html;
+    }
+
+    /* zbývá mi… */
+    var lo = document.getElementById("leftOut");
+    var fill = document.getElementById("fill");
+    var pct = document.getElementById("pct");
+    if (!S.left || !S.haFill){
+      lo.innerHTML = '<div class="empty">Zadej, kolik ha ti zbývá, a spočítám ti přesné míchání do nádrže.</div>';
+      fill.style.height = "0%"; pct.textContent = "";
+    } else {
+      var fl = Math.floor(S.left / S.haFill + 1e-9);
+      var rl = S.left - fl * S.haFill;
+      if (rl < 0.005) rl = 0;
+      var html2 = "";
+      if (fl > 0){
+        html2 += '<div style="margin-bottom:6px;"><span class="badge">' + fl + '× plný postřikovač</span></div>';
+      }
+      if (rl > 0){
+        var p100 = Math.round(rl / S.haFill * 100);
+        fill.style.height = p100 + "%";
+        pct.textContent = p100 + " %";
+        html2 += '<div class="subhead">' + (fl > 0 ? 'Poslední nádrž' : 'Namíchej') + ' — na ' + fmt(rl) + ' ha</div>';
+        var wl = waterFor(rl);
+        if (wl != null) html2 += '<div class="resline"><span class="k">Voda</span><span class="v water mono">' + fmt(wl, 0) + '&nbsp;l</span></div>';
+        html2 += S.products.some(function(p){ return p.perHa != null; }) ? productLines(rl) : '<div class="empty">Zadej dávky přípravků.</div>';
+      } else {
+        fill.style.height = "100%";
+        pct.textContent = "100 %";
+        html2 += '<div class="empty">Vychází to přesně na plné postřikovače, beze zbytku.</div>';
+      }
+      lo.innerHTML = html2;
+    }
+
+    renderRecap();
+    persist();
+  }
+
+  /* ---------- rekapitulace ---------- */
+  function renderRecap(){
+    var ro = document.getElementById("recapOut");
+    if (!S.haFill){
+      ro.innerHTML = '<div class="empty">Zadej nahoře, kolik ha děláš na 1 postřikovač.</div>';
+      return;
+    }
+    var d = new Date();
+    var html = '<div class="rhead"><span class="badge">1 postřikovač = ' + fmt(S.haFill) + ' ha</span>' +
+               '<span class="rdate">' + d.toLocaleDateString("cs-CZ") + '</span></div>';
+    var rows = "";
+    if (S.tank){
+      rows += '<div class="rk water">Voda</div>' +
+              '<div class="rv water mono">' + fmt(S.tank / S.haFill, 0) + ' l</div>' +
+              '<div class="rv water mono">' + fmt(S.tank, 0) + ' l</div>';
+    }
+    var any = false;
+    S.products.forEach(function(p, i){
+      if (p.perHa == null && p.perFill == null) return;
+      any = true;
+      rows += '<div class="rk">' + esc(pname(p, i)) + '</div>' +
+              '<div class="rv mono">' + (p.perHa != null ? fmt(p.perHa) + ' ' + p.unit : '\u2014') + '</div>' +
+              '<div class="rv mono">' + (p.perFill != null ? fmt(p.perFill) + ' ' + p.unit : '\u2014') + '</div>';
+    });
+    if (!any && !S.tank){
+      ro.innerHTML = '<div class="empty">Zadej dávky přípravků a objeví se tu všechno pohromadě.</div>';
+      return;
+    }
+    html += '<div class="rgrid">' +
+            '<div class="rh first"></div><div class="rh">na 1 ha</div><div class="rh">na postřikovač</div>' +
+            rows + '</div>';
+    if (!any){
+      html += '<div class="hint">Zadej dávky přípravků a přibudou sem.</div>';
+    }
+    ro.innerHTML = html;
+  }
+
+  /* ---------- horní vstupy ---------- */
+  var inTank = document.getElementById("tank"),
+      inHaFill = document.getElementById("haFill"),
+      inArea = document.getElementById("area"),
+      inLeft = document.getElementById("left");
+
+  inTank.addEventListener("input", function(){ S.tank = parse(inTank.value); renderResults(); });
+  inArea.addEventListener("input", function(){ S.area = parse(inArea.value); renderResults(); });
+  inLeft.addEventListener("input", function(){ S.left = parse(inLeft.value); renderResults(); });
+  inHaFill.addEventListener("input", function(){
+    S.haFill = parse(inHaFill.value);
+    S.products.forEach(linkRow);
+    renderResults();
+  });
+
+  /* ťuknutí na tip „beze zbytku" */
+  document.getElementById("areaOut").addEventListener("click", function(ev){
+    var b = ev.target.closest ? ev.target.closest("[data-hafill]") : null;
+    if (!b) return;
+    var v = parseFloat(b.dataset.hafill);
+    if (!isFinite(v) || v <= 0) return;
+    S.haFill = v;
+    inHaFill.value = fmtIn(v);
+    S.products.forEach(linkRow);
+    renderResults();
+  });
+
+  /* rysky měrky */
+  var ticks = document.getElementById("ticks");
+  for (var i = 1; i < 10; i++){
+    var t = document.createElement("i");
+    t.style.bottom = (i*10) + "%";
+    if (i*10 % 50 === 0) t.className = "major";
+    ticks.appendChild(t);
+  }
+
+  document.getElementById("addBtn").addEventListener("click", function(){
+    addProduct(null);
+    renderResults();
+  });
+
+  /* ---------- automatické uložení ---------- */
+  function persist(){
+    try{
+      var st = {
+        haFill: S.haFill, tank: S.tank, area: S.area, left: S.left,
+        products: S.products.map(function(p){
+          return {name: p.name, unit: p.unit, src: p.src, perHa: p.perHa, perFill: p.perFill};
+        })
+      };
+      window.localStorage.setItem(KEY, JSON.stringify(st));
+    }catch(e){}
+  }
+
+  function restore(){
+    try{
+      var raw = window.localStorage.getItem(KEY);
+      if (!raw) return false;
+      var st = JSON.parse(raw);
+      if (!st) return false;
+      S.haFill = st.haFill; S.tank = st.tank; S.area = st.area; S.left = st.left;
+      inHaFill.value = fmtIn(st.haFill);
+      inTank.value = fmtIn(st.tank);
+      inArea.value = fmtIn(st.area);
+      inLeft.value = fmtIn(st.left);
+      var prods = (st.products && st.products.length) ? st.products : [{perHa:1.5, src:"ha", unit:"l", name:""}];
+      prods.forEach(function(d){ addProduct(d); });
+      return true;
+    }catch(e){ return false; }
+  }
+
+  /* ---------- start ---------- */
+  if (!restore()){
+    addProduct({perHa: 1.5, src: "ha", unit: "l", name: ""});
+  }
+  renderResults();
+})();
+</script>
+</body>
+</html>
